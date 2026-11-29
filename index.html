@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOCAL FORECAST — WeatherStar 4000</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="crt-wrap">
+    <div id="crt">
+      <header id="topbar">
+        <div class="logo"><span class="logo-star">★</span> LOCAL FORECAST</div>
+        <div class="loc" id="locName">— LOCATING —</div>
+        <div class="clock" id="clock">--:--:--</div>
+      </header>
+
+      <main id="slides">
+        <section class="slide" id="slide-current"></section>
+        <section class="slide" id="slide-forecast"></section>
+        <section class="slide" id="slide-outlook"></section>
+        <section class="slide" id="slide-radar"></section>
+        <section class="slide" id="slide-almanac"></section>
+      </main>
+
+      <footer id="ticker">
+        <div class="ticker-label">LDL</div>
+        <div class="ticker-track"><div class="ticker-inner" id="tickerInner"></div></div>
+      </footer>
+
+      <div id="controls">
+        <button id="btnPrev" title="Previous">◀</button>
+        <button id="btnPause" title="Pause">❚❚</button>
+        <button id="btnNext" title="Next">▶</button>
+        <button id="btnAudio" title="Music">♪</button>
+        <button id="btnTts" title="Announcer">TTS</button>
+        <button id="btnSettings" title="Settings">⚙</button>
+        <button id="btnFullscreen" title="Fullscreen">⛶</button>
+      </div>
+
+      <div id="scanlines"></div>
+      <div id="vignette"></div>
+      <div id="flicker"></div>
+    </div>
+  </div>
+
+  <aside id="drawer">
+    <h2>SETTINGS</h2>
+    <label>Location
+      <input id="locInput" type="text" placeholder="City, State">
+    </label>
+    <button id="btnLocSearch">SEARCH</button>
+    <div id="locResults"></div>
+    <label>Units
+      <select id="unitSelect">
+        <option value="F">°F</option>
+        <option value="C">°C</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="chkCrt" checked> CRT effects</label>
+    <label class="chk"><input type="checkbox" id="chkCurvature" checked> Screen curvature</label>
+    <label class="chk"><input type="checkbox" id="chkBleed" checked> Color bleed</label>
+    <label class="chk"><input type="checkbox" id="chkTts"> Voice announcer</label>
+    <label>Volume <input type="range" id="volRange" min="0" max="100" value="40"></label>
+    <button id="btnGeo">USE MY LOCATION</button>
+    <button id="btnCloseDrawer">CLOSE</button>
+  </aside>
+</div>
+<script src="js/icons.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
