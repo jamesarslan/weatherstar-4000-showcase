@@ -165,6 +165,7 @@ html, body {
   animation: scrollup 18s linear infinite;
 }
 .forecast-text .day { color: var(--gold); font-family: 'Press Start 2P', monospace; font-size: 0.8em; }
+.forecast-text .forecast-block { margin-bottom: 22px; }
 @keyframes scrollup {
   from { transform: translateY(0); }
   to { transform: translateY(-50%); }

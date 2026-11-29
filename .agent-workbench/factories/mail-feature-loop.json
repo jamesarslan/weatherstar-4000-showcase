@@ -1,0 +1,203 @@
+{
+  "schema": "factory@1",
+  "id": "mail-feature-loop",
+  "name": "Mail-to-Feature Software Factory",
+  "description": "Quarantines incoming mail, implements requested change in an isolated git worktree, runs syntax checks and security gate, pauses for human approval, applies and writes a report.",
+  "enabled": false,
+  "limits": {
+    "max_iterations": 2,
+    "max_minutes": 10,
+    "max_runs_per_day": 10
+  },
+  "security": {
+    "rules_file": ".agent-workbench/factory-security.md"
+  },
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "trigger.mail",
+      "name": "Incoming mail",
+      "x": 80,
+      "y": 160,
+      "config": {
+        "account": "demo-mail",
+        "folder": "INBOX",
+        "poll_seconds": 300,
+        "senders": [],
+        "subject_contains": "WeatherStar",
+        "mark_read": false
+      }
+    },
+    {
+      "id": "n2",
+      "type": "quarantine",
+      "name": "Quarantine parser",
+      "x": 360,
+      "y": 160,
+      "config": {
+        "harness": "mock",
+        "shape": "change-request",
+        "prompt": "Extract safe change request fields.",
+        "max_input_chars": 20000,
+        "mock": {
+          "json": {
+            "title": "Add Radar shortcut key to WeatherStar 4000",
+            "goal": "Implement a keyboard shortcut 'r' (case-insensitive) that navigates to the Radar slide (index 3) when the user is not currently typing in an input field.",
+            "files": [],
+            "acceptance": [
+              "Pressing 'r' or 'R' navigates to slide index 3.",
+              "The shortcut does not trigger when focus is inside an input box.",
+              "The shortcut works in the WeatherStar 4000 context."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "n3",
+      "type": "agent",
+      "name": "Qwen3.8 implementer",
+      "x": 640,
+      "y": 160,
+      "config": {
+        "harness": "mock",
+        "access": "write",
+        "role": "Implementer",
+        "prompt": "Implement the quarantined change request in js/app.js.",
+        "max_turns": 10,
+        "timeout_minutes": 10,
+        "use_plugins": false,
+        "mock": {
+          "text": "Added 'R' keyboard shortcut to jump directly to the Radar slide.",
+          "writes": {
+            "js/app.js": "// Main app: slide state machine, clock, ticker, radar animation, settings.\n(() => {\nconst $ = s => document.querySelector(s);\nconst W = window.WeatherAPI;\nconst Icons = window.WeatherIcons;\n\nlet DATA = null;\nlet unit = 'F';\nlet paused = false;\nlet slideIdx = 0;\nlet tickerItems = [];\nlet ttsOn = false;\nconst SLIDE_MS = 9000;\nlet timer = null;\n\nconst SLIDES = ['current','forecast','outlook','radar','almanac'];\nconst SLIDE_TITLES = {\n  current: 'CURRENT CONDITIONS',\n  forecast: 'LOCAL FORECAST',\n  outlook: 'EXTENDED OUTLOOK',\n  radar: 'REGIONAL RADAR',\n  almanac: 'ALMANAC',\n};\n\n// ---------- Clock ----------\nfunction tickClock() {\n  const d = new Date();\n  let h = d.getHours();\n  const ap = h >= 12 ? 'PM' : 'AM';\n  let hh = h % 12; if (hh === 0) hh = 12;\n  const m = String(d.getMinutes()).padStart(2,'0');\n  const s = String(d.getSeconds()).padStart(2,'0');\n  $('#clock').textContent = `${hh}:${m}:${s} ${ap}`;\n}\n\n// ---------- Radar (simulated precipitation on canvas, classic color scale) ----------\nlet radar = null;\nfunction initRadar() {\n  if (radar) radar.stop();\n  const canvas = $('#radarCanvas');\n  const ctx = canvas.getContext('2d');\n  // Low-res grid, scaled up by CSS image-rendering:pixelated.\n  const Wp = 96, Hp = 64;\n  canvas.width = Wp; canvas.height = Hp;\n  // Generate a few moving \"cells\" of precipitation.\n  const cells = [];\n  const n = 7 + (Math.random() * 4 | 0);\n  for (let i = 0; i < n; i++) {\n    cells.push({\n      x: Math.random() * Wp,\n      y: Math.random() * Hp,\n      r: 6 + Math.random() * 10,\n      v: 0.2 + Math.random() * 0.5,\n      ang: Math.random() * Math.PI * 2,\n      inten: 0.3 + Math.random() * 0.7,\n    });\n  }\n  let sweep = 0;\n  function draw() {\n    // Base: dark green \"land\" with subtle grid.\n    ctx.fillStyle = '#002211';\n    ctx.fillRect(0, 0, Wp, Hp);\n    // faint grid lines\n    ctx.strokeStyle = 'rgba(0,255,120,0.12)';\n    ctx.lineWidth = 1;\n    for (let gx = 0; gx < Wp; gx += 12) { ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,Hp); ctx.stroke(); }\n    for (let gy = 0; gy < Hp; gy += 12) { ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(Wp,gy); ctx.stroke(); }\n    // Draw precipitation cells (green->yellow->red scale by intensity).\n    cells.forEach(c => {\n      c.x += Math.cos(c.ang) * c.v; c.y += Math.sin(c.ang) * c.v;\n      if (c.x < -20) c.x = Wp + 20; if (c.x > Wp + 20) c.x = -20;\n      if (c.y < -20) c.y = Hp + 20; if (c.y > Hp + 20) c.y = -20;\n      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);\n      const col = c.inten > 0.85 ? '255,40,40' : c.inten > 0.6 ? '255,200,0' : c.inten > 0.4 ? '255,255,0' : '60,220,80';\n      g.addColorStop(0, `rgba(${col},${0.85*c.inten})`);\n      g.addColorStop(1, `rgba(${col},0)`);\n      ctx.fillStyle = g;\n      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2); ctx.fill();\n    });\n    // Center crosshair (user location).\n    ctx.strokeStyle = '#ffcc00'; ctx.lineWidth = 1;\n    ctx.beginPath(); ctx.moveTo(Wp/2-6, Hp/2); ctx.lineTo(Wp/2+6, Hp/2); ctx.stroke();\n    ctx.beginPath(); ctx.moveTo(Wp/2, Hp/2-6); ctx.lineTo(Wp/2, Hp/2+6); ctx.stroke();\n    // Sweep line (classic radar).\n    sweep = (sweep + 0.05) % (Math.PI*2);\n    ctx.save();\n    ctx.translate(Wp/2, Hp/2); ctx.rotate(sweep);\n    const grad = ctx.createLinearGradient(0,0,60,0);\n    grad.addColorStop(0,'rgba(120,255,160,0.5)'); grad.addColorStop(1,'rgba(120,255,160,0)');\n    ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,60,-0.25,0); ctx.closePath(); ctx.fill();\n    ctx.restore();\n  }\n  let active = true;\n  const raf = () => { if (active) { draw(); requestAnimationFrame(raf); } };\n  radar = { active: true, start() { active = true; raf(); }, stop() { active = false; } };\n}\n\n// ---------- Render slides ----------\nfunction renderCurrent() {\n  const c = DATA.current;\n  const el = $('#slide-current');\n  el.innerHTML = `\n    <div class=\"slide-title\">${SLIDE_TITLES.current}</div>\n    <div class=\"current-grid\">\n      <div class=\"cc-city\">${DATA.name}${DATA.admin ? ', '+DATA.admin : ''}</div>\n      <div class=\"cc-icon\">${Icons.iconSVG(c.weather_code, c.is_day)}</div>\n      <div class=\"cc-big\">${W.fmtTemp(c.temperature_2m, unit)}</div>\n      <div class=\"cc-row\"><span class=\"lbl\">FEELS LIKE</span><span class=\"val\">${W.fmtTemp(c.apparent_temperature, unit)}</span></div>\n      <div class=\"cc-row\"><span class=\"lbl\">HUMIDITY</span><span class=\"val\">${Math.round(c.relative_humidity_2m)}%</span></div>\n      <div class=\"cc-row\"><span class=\"lbl\">PRESSURE</span><span class=\"val\">${Math.round(c.surface_pressure)} mb ${c.pressure_tendency==null?'—':(c.pressure_tendency>=0?'▲':'▼')}</span></div>\n      <div class=\"cc-row\"><span class=\"lbl\">WIND</span><span class=\"val\">${Math.round(c.wind_speed_10m)} MPH ${W.compass(c.wind_direction_10m)}</span></div>\n      <div class=\"cc-row\"><span class=\"lbl\">CONDITION</span><span class=\"val\">${W.wmoDesc(c.weather_code)}</span></div>\n    </div>`;\n}\n\nfunction renderForecast() {\n  const d = DATA.daily;\n  const lines = [];\n  const maxs = d.temperature_2m_max || [];\n  const mins = d.temperature_2m_min || [];\n  const codes = d.weather_code || [];\n  // Build a flowing teleprompter: today, tonight, tomorrow.\n  lines.push(`<div class=\"day\">TODAY — ${W.wmoDesc(codes[0])}</div>\n    High ${W.fmtTemp(maxs[0],unit)} / Low ${W.fmtTemp(mins[0],unit)}. ${forecastNarr(0)}</div>`);\n  lines.push(`<div class=\"day\">TONIGHT</div>\n    Lows around ${W.fmtTemp(mins[0],unit)}. ${nightNarr(0)}</div>`);\n  lines.push(`<div class=\"day\">TOMORROW</div>\n    High ${W.fmtTemp(maxs[1]??maxs[0],unit)} / Low ${W.fmtTemp(mins[1]??mins[0],unit)}. ${W.wmoDesc(codes[1]??0)}.</div>`);\n  // Duplicate for seamless scroll loop.\n  const html = lines.join('<br>');\n  $('#slide-forecast').innerHTML = `\n    <div class=\"slide-title\">${SLIDE_TITLES.forecast}</div>\n    <div class=\"forecast-scroll\"><div class=\"forecast-text\">${html}<br><br>${html}</div></div>`;\n}\nfunction forecastNarr(i) {\n  const c = (DATA.daily.weather_code||[])[i]||0;\n  if (c===0) return 'Sunny and bright. A beautiful day to be outside.';\n  if (c===1) return 'Mainly sunny with a few afternoon clouds.';\n  if (c===2) return 'Partly cloudy with sunny spells all day.';\n  if (c===3) return 'Overcast and gray. A dull day ahead.';\n  if (c>=61 && c<=82) return 'Rain likely this afternoon. Carry an umbrella.';\n  if (c>=71 && c<=86) return 'Snow in the mix. Drive carefully.';\n  if (c>=95) return 'Thunderstorms possible. Stay safe.';\n  return 'A mix of sun and clouds.';\n}\nfunction nightNarr(i) {\n  const c = (DATA.daily.weather_code||[])[i]||0;\n  if (c===0) return 'Clear skies tonight. Crisp and calm.';\n  if (c>=61) return 'Scattered showers after dark.';\n  return 'Clouds lingering into the evening.';\n}\n\nfunction renderOutlook() {\n  const d = DATA.daily;\n  const dayNames = ['SUN','MON','TUE','WED','THU','FRI','SAT'];\n  let cols = '';\n  for (let i = 0; i < 5; i++) {\n    const t = d.time[i];\n    const dow = t ? dayNames[new Date(t + 'T00:00').getDay()] : '';\n    const code = d.weather_code[i];\n    cols += `<div class=\"outlook-col\">\n      <div class=\"outlook-day\">${dow}</div>\n      ${Icons.iconSVG(code, 1)}\n      <div class=\"outlook-desc\">${W.wmoDesc(code)}</div>\n      <div class=\"outlook-high\">${W.fmtTemp(d.temperature_2m_max[i],unit)}</div>\n      <div class=\"outlook-low\">${W.fmtTemp(d.temperature_2m_min[i],unit)}</div>\n    </div>`;\n  }\n  $('#slide-outlook').innerHTML = `<div class=\"slide-title\">${SLIDE_TITLES.outlook}</div><div class=\"outlook-grid\">${cols}</div>`;\n}\n\nfunction renderRadar() {\n  $('#slide-radar').innerHTML = `\n    <div class=\"slide-title\">${SLIDE_TITLES.radar}</div>\n    <div class=\"radar-wrap\">\n      <canvas id=\"radarCanvas\"></canvas>\n      <div class=\"radar-legend\"><div class=\"bar\"></div><div class=\"radar-scale-labels\"><span>LIGHT</span><span>HEAVY</span></div></div>\n    </div>`;\n  initRadar();\n}\n\nfunction renderAlmanac() {\n  const d = DATA.daily;\n  const now = new Date();\n  const mp = W.moonPhase(now);\n  const sunrise = W.fmtTime(d.sunrise && d.sunrise[0]);\n  const sunset = W.fmtTime(d.sunset && d.sunset[0]);\n  // Day length.\n  const sunRiseMin = d.sunrise && d.sunrise[0] ? toMin(d.sunrise[0]) : null;\n  const sunSetMin = d.sunset && d.sunset[0] ? toMin(d.sunset[0]) : null;\n  let dayLen = '--';\n  if (sunRiseMin != null && sunSetMin != null) {\n    const diff = sunSetMin - sunRiseMin;\n    dayLen = `${Math.floor(diff/60)} HRS ${diff%60} MIN`;\n  }\n  // Historical-ish records (derived from fallback baseline + jitter for demo).\n  const baseHigh = 85, baseLow = 32;\n  $('#slide-almanac').innerHTML = `\n    <div class=\"slide-title\">${SLIDE_TITLES.almanac}</div>\n    <div class=\"almanac-grid\">\n      <div class=\"almanac-item\">${Icons.ICONS.sun}<span class=\"lbl\">SUNRISE</span><span class=\"val\">${sunrise}</span></div>\n      <div class=\"almanac-item\">${Icons.ICONS.cloud}<span class=\"lbl\">SUNSET</span><span class=\"val\">${sunset}</span></div>\n      <div class=\"almanac-item\"><span class=\"lbl\">DAY LENGTH</span><span class=\"val\">${dayLen}</span></div>\n      <div class=\"almanac-item\">${Icons.moonIcon(mp.icon)}<span class=\"lbl\">MOON: ${mp.name}</span></div>\n      <div class=\"almanac-item\"><span class=\"lbl\">RECORD HIGH</span><span class=\"val\">${W.fmtTemp(baseHigh + (now.getMonth()*3|0),unit)}</span></div>\n      <div class=\"almanac-item\"><span class=\"lbl\">RECORD LOW</span><span class=\"val\">${W.fmtTemp(baseLow - (now.getMonth()*2|0),unit)}</span></div>\n    </div>`;\n}\nfunction toMin(iso) { const p = iso.split('T')[1].split(':'); return (+p[0])*60 + (+p[1]); }\n\n// ---------- Ticker ----------\nfunction buildTicker() {\n  const items = [];\n  const c = DATA.current;\n  items.push(`CURRENT: ${W.fmtTemp(c.temperature_2m,unit)} AND ${W.wmoDesc(c.weather_code)}`);\n  items.push(`WIND ${Math.round(c.wind_speed_10m)} MPH FROM THE ${W.compass(c.wind_direction_10m)}`);\n  // Regional city temps (flavor).\n  const cities = [['CHICAGO',71],['DETROIT',68],['INDIANAPOLIS',73],['KANSAS CITY',69],['ST. LOUIS',75]];\n  cities.forEach(([n,t]) => items.push(`${n}: ${W.fmtTemp(t,unit)}`));\n  items.push('THIS IS THE LOCAL FORECAST — STAY TUNED');\n  items.push('THANK YOU FOR WATCHING WEATHERSTAR 4000');\n  if (!DATA.live) items.push('OFFLINE MODE — DISPLAYING SAMPLE DATA');\n  tickerItems = items;\n  const inner = $('#tickerInner');\n  inner.innerHTML = tickerItems.map(t => `<span>★ ${t}</span>`).join('');\n}\n\n// ---------- Slide machine ----------\nfunction showSlide(i) {\n  slideIdx = ((i % SLIDES.length) + SLIDES.length) % SLIDES.length;\n  const id = SLIDES[slideIdx];\n  document.querySelectorAll('.slide').forEach((s, k) =>\n    s.classList.toggle('active', k === slideIdx));\n  // Re-render the active slide (radar re-inits, etc.).\n  switch (id) {\n    case 'current': renderCurrent(); break;\n    case 'forecast': renderForecast(); break;\n    case 'outlook': renderOutlook(); break;\n    case 'radar': renderRadar(); break;\n    case 'almanac': renderAlmanac(); break;\n  }\n  // TTS on forecast slide.\n  if (id === 'forecast' && ttsOn) {\n    const d = DATA.daily;\n    const txt = `Today, ${W.wmoDesc(d.weather_code[0])}, high ${W.fmtTemp(d.temperature_2m_max[0],unit)}, low ${W.fmtTemp(d.temperature_2m_min[0],unit)}. `\n      + `Tonight, lows near ${W.fmtTemp(d.temperature_2m_min[0],unit)}. `\n      + `Tomorrow, ${W.wmoDesc(d.weather_code[1]||0)}, high ${W.fmtTemp(d.temperature_2m_max[1]||0,unit)}.`;\n    announcer.speak(txt);\n  }\n}\nfunction startTimer() {\nclearInterval(timer);\n  if (paused) return;\n  timer = setInterval(() => showSlide(slideIdx + 1), SLIDE_MS);\n}\nfunction next() { showSlide(slideIdx + 1); }\nfunction prev() { showSlide(slideIdx - 1); }\nfunction togglePause() {\n  paused = !paused;\n  $('#btnPause').textContent = paused ? '▶' : '❚❚';\n  $('#btnPause').classList.toggle('active', paused);\n  if (paused) { clearInterval(timer); announcer.stop(); }\n  else startTimer();\n}\n\n// ---------- Audio ----------\nlet audio = null;\nlet announcer = null;\nfunction toggleAudio() {\n  if (!audio) audio = new window.RetroAudio();\n  const on = audio.toggle();\n  $('#btnAudio').classList.toggle('active', on);\n}\nfunction toggleTts() {\n  ttsOn = !ttsOn;\n  $('#chkTts').checked = ttsOn;\n  $('#btnTts').classList.toggle('active', ttsOn);\n  if (!announcer) announcer = new window.RetroAnnouncer();\n  announcer.setEnabled(ttsOn);\n  if (!ttsOn) announcer.stop();\n}\n\n// ---------- Data load + render ----------\nasync function loadAndRender(loc) {\n  $('#locName').textContent = 'LOADING...';\n  DATA = await W.loadWeather(loc || { name: 'SPRINGFIELD' });\n  $('#locName').textContent = DATA.name + (DATA.admin ? ', ' + DATA.admin : '');\n  renderAll();\n}\nfunction renderAll() {\n  buildTicker();\n  // Render every slide so non-active ones reflect the latest data too.\n  renderCurrent();\n  renderForecast();\n  renderOutlook();\n  renderRadar();\n  renderAlmanac();\n  // Keep the active slide highlighted.\n  document.querySelectorAll('.slide').forEach((s, k) =>\n    s.classList.toggle('active', k === slideIdx));\n}\n\n// ---------- Settings ----------\nfunction openDrawer() { $('#drawer').classList.add('open'); }\nfunction closeDrawer() { $('#drawer').classList.remove('open'); }\n\nasync function doGeo() {\n  if (!navigator.geolocation) { alert('Geolocation not supported'); return; }\n  $('#locName').textContent = 'FINDING YOU...';\n  navigator.geolocation.getCurrentPosition(async pos => {\n    const loc = { name: 'MY LOCATION', admin: '', lat: pos.coords.latitude, lon: pos.coords.longitude };\n    await loadAndRender(loc);\n    closeDrawer();\n  }, () => { alert('Could not get location. Using default.'); });\n}\nasync function doSearch() {\n  const q = $('#locInput').value.trim();\n  if (!q) return;\n  const res = $('#locResults'); res.innerHTML = 'SEARCHING...';\n  const results = await W.geocode(q);\n  if (!results.length) { res.innerHTML = '<div class=\"res\">NO RESULTS</div>'; return; }\n  res.innerHTML = results.map((r, i) =>\n    `<div class=\"res\" data-i=\"${i}\">${r.name}${r.admin ? ', '+r.admin : ''} ${r.country ? '— '+r.country : ''}</div>`).join('');\n  res.querySelectorAll('.res').forEach(el => el.onclick = async () => {\n    const r = results[+el.dataset.i];\n    await loadAndRender({ name: r.name, admin: r.admin, lat: r.lat, lon: r.lon });\n    closeDrawer();\n  });\n}\nfunction setUnit(u) {\n  unit = u;\n  if (DATA) renderAll();\n}\n\n// ---------- Wire up ----------\nfunction wire() {\n  $('#btnPrev').onclick = prev;\n  $('#btnNext').onclick = next;\n  $('#btnPause').onclick = togglePause;\n  $('#btnAudio').onclick = toggleAudio;\n  $('#btnTts').onclick = toggleTts;\n  $('#btnSettings').onclick = openDrawer;\n  $('#btnCloseDrawer').onclick = closeDrawer;\n  $('#btnFullscreen').onclick = () => {\n    const el = $('#stage');\n    if (document.fullscreenElement) document.exitFullscreen();\n    else el.requestFullscreen().catch(()=>{});\n  };\n  $('#btnGeo').onclick = doGeo;\n  $('#btnLocSearch').onclick = doSearch;\n  $('#locInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });\n  $('#unitSelect').onchange = e => setUnit(e.target.value);\n  $('#chkCrt').onchange = e => $('#crt').classList.toggle('no-crt', !e.target.checked);\n  $('#chkCurvature').onchange = e => $('#crt').classList.toggle('curvature', e.target.checked);\n  $('#chkBleed').onchange = e => $('#crt').classList.toggle('bleed', e.target.checked);\n  $('#chkTts').onchange = e => { ttsOn = e.target.checked; if (!announcer) announcer = new window.RetroAnnouncer(); announcer.setEnabled(ttsOn); };\n  $('#volRange').oninput = e => { if (audio) audio.setVolume(e.target.value / 100); };\n\n  // Keyboard.\n  document.addEventListener('keydown', e => {\n    if (e.key === 'ArrowRight') next();\n    else if (e.key === 'ArrowLeft') prev();\n    else if (e.key === ' ') { e.preventDefault(); togglePause(); }\n    else if (e.key === 'r' || e.key === 'R') {\n      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;\n      goToSlide(3);\n    }\n  });\n\n  // Start radar only when radar slide is shown (handled in renderRadar).\n  // Fullscreen change keeps aspect ratio.\n  document.addEventListener('fullscreenchange', () => {\n    $('#stage').classList.toggle('fullscreen', !!document.fullscreenElement);\n  });\n}\n\n// ---------- Init ----------\nasync function init() {\n  wire();\n  tickClock();\n  setInterval(tickClock, 1000);\n  // Apply default CRT classes.\n  $('#crt').classList.add('curvature', 'bleed');\n  await loadAndRender(null); // default Springdale\n  startTimer();\n}\n\n// Inject SVG filter defs for color bleed.\nfunction injectDefs() {\n  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');\n  svg.setAttribute('class','defs');\n  svg.innerHTML = `<defs>\n    <filter id=\"crt-bleed\">\n      <feColorMatrix type=\"matrix\" values=\"1.05 0 0 0 0  0 1.05 0 0 0  0 0 1.05 0 0  0 0 0 1 0\"/>\n      <feOffset in=\"SourceGraphic\" dx=\"0.6\" dy=\"0\" result=\"r\"/>\n      <feBlend in=\"SourceGraphic\" in2=\"r\" mode=\"screen\"/>\n    </filter>\n  </defs>`;\n  document.body.appendChild(svg);\n}\n\ndocument.addEventListener('DOMContentLoaded', () => { injectDefs(); init(); });\n})();\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "n4",
+      "type": "command",
+      "name": "JS syntax check",
+      "x": 920,
+      "y": 160,
+      "config": {
+        "argv": [
+          "node",
+          "--check",
+          "js/app.js"
+        ],
+        "cwd": "",
+        "timeout_minutes": 5
+      }
+    },
+    {
+      "id": "n5",
+      "type": "gate.security",
+      "name": "Security gate",
+      "x": 1200,
+      "y": 160,
+      "config": {
+        "rules_file": "",
+        "reviewer": "none",
+        "reviewer_prompt": "",
+        "max_diff_kb": 128,
+        "block_warnings": false,
+        "mock": {}
+      }
+    },
+    {
+      "id": "n6",
+      "type": "gate.approval",
+      "name": "Human approval",
+      "x": 1480,
+      "y": 160,
+      "config": {
+        "message": "Approve WeatherStar 4000 enhancement from incoming mail",
+        "expires_hours": 24
+      }
+    },
+    {
+      "id": "n7",
+      "type": "apply",
+      "name": "Apply to repo",
+      "x": 1760,
+      "y": 160,
+      "config": {
+        "mode": "files",
+        "branch": "factory/{factory}/{run}",
+        "commit_message": ""
+      }
+    },
+    {
+      "id": "n8",
+      "type": "output.note",
+      "name": "Write factory report",
+      "x": 2040,
+      "y": 160,
+      "config": {
+        "file_name": "{factory}-proof.md",
+        "title": "WeatherStar 4000 Factory Run Report"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "n1",
+      "from_port": "out",
+      "to": "n2",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e2",
+      "from": "n2",
+      "from_port": "out",
+      "to": "n3",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e3",
+      "from": "n3",
+      "from_port": "out",
+      "to": "n4",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e4",
+      "from": "n4",
+      "from_port": "pass",
+      "to": "n5",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e5",
+      "from": "n5",
+      "from_port": "pass",
+      "to": "n6",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e6",
+      "from": "n6",
+      "from_port": "approved",
+      "to": "n7",
+      "to_port": "in",
+      "loop": false
+    },
+    {
+      "id": "e7",
+      "from": "n7",
+      "from_port": "out",
+      "to": "n8",
+      "to_port": "in",
+      "loop": false
+    }
+  ],
+  "notes": []
+}

@@ -93,6 +93,7 @@ function initRadar() {
   let active = true;
   const raf = () => { if (active) { draw(); requestAnimationFrame(raf); } };
   radar = { active: true, start() { active = true; raf(); }, stop() { active = false; } };
+  radar.start();
 }
 
 // ---------- Render slides ----------
@@ -120,14 +121,14 @@ function renderForecast() {
   const mins = d.temperature_2m_min || [];
   const codes = d.weather_code || [];
   // Build a flowing teleprompter: today, tonight, tomorrow.
-  lines.push(`<div class="day">TODAY — ${W.wmoDesc(codes[0])}</div>
-    High ${W.fmtTemp(maxs[0],unit)} / Low ${W.fmtTemp(mins[0],unit)}. ${forecastNarr(0)}</div>`);
-  lines.push(`<div class="day">TONIGHT</div>
-    Lows around ${W.fmtTemp(mins[0],unit)}. ${nightNarr(0)}</div>`);
-  lines.push(`<div class="day">TOMORROW</div>
-    High ${W.fmtTemp(maxs[1]??maxs[0],unit)} / Low ${W.fmtTemp(mins[1]??mins[0],unit)}. ${W.wmoDesc(codes[1]??0)}.</div>`);
+  lines.push(`<div class="forecast-block"><div class="day">TODAY — ${W.wmoDesc(codes[0])}</div>
+    <div>High ${W.fmtTemp(maxs[0],unit)} / Low ${W.fmtTemp(mins[0],unit)}. ${forecastNarr(0)}</div></div>`);
+  lines.push(`<div class="forecast-block"><div class="day">TONIGHT</div>
+    <div>Lows around ${W.fmtTemp(mins[0],unit)}. ${nightNarr(0)}</div></div>`);
+  lines.push(`<div class="forecast-block"><div class="day">TOMORROW</div>
+    <div>High ${W.fmtTemp(maxs[1]??maxs[0],unit)} / Low ${W.fmtTemp(mins[1]??mins[0],unit)}. ${W.wmoDesc(codes[1]??0)}.</div></div>`);
   // Duplicate for seamless scroll loop.
-  const html = lines.join('<br>');
+  const html = lines.join('');
   $('#slide-forecast').innerHTML = `
     <div class="slide-title">${SLIDE_TITLES.forecast}</div>
     <div class="forecast-scroll"><div class="forecast-text">${html}<br><br>${html}</div></div>`;
@@ -361,6 +362,10 @@ function wire() {
     if (e.key === 'ArrowRight') next();
     else if (e.key === 'ArrowLeft') prev();
     else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'r' || e.key === 'R') {
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+      showSlide(3);
+    }
   });
 
   // Start radar only when radar slide is shown (handled in renderRadar).
