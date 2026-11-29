@@ -1,8 +1,24 @@
 # WeatherStar 4000 — Local on the 8s (Built Fully Locally)
 
-A zero-dependency, vanilla HTML/CSS/JS recreation of a 1990s Weather Channel **WeatherStar 4000 / "Local on the 8s"** CRT cable broadcast — built entirely locally with **Agent Workbench**, **OMP**, and **Qwen 3.8 27B (`UD-Q4_K_XL`) + Pi LoRA + MTP** (zero cloud API calls), then extended and verified through an automated **Agent Workbench Software Factory** loop.
+A zero-dependency, vanilla HTML/CSS/JS recreation of a 1990s Weather Channel **WeatherStar 4000 / "Local on the 8s"** CRT cable broadcast — built entirely locally with **[Agent Workbench](https://github.com/jamesarslan/local-agent-workbench)**, **OMP**, and **Qwen 3.8 27B (`UD-Q4_K_XL`) + Pi LoRA + MTP** (zero cloud API calls), then extended and verified through an automated **Agent Workbench Software Factory** loop.
 
-## Visual Proof — The App
+## Live Walkthrough Demos
+
+### WeatherStar 4000 CRT Broadcast (`'r'` Radar Shortcut Added by Software Factory)
+
+![WeatherStar 4000 animated CRT broadcast demo](proofs/weatherstar-demo.gif)
+
+*HD video (H.264 MP4, 500 KB — ready for websites / `<video>` / social): [`proofs/weatherstar-demo.mp4`](proofs/weatherstar-demo.mp4)*
+
+### Agent Workbench Software Factory (Canvas Editor + 2.5D Animated Floor Watcher)
+
+![Agent Workbench Software Factory Canvas Editor and 2.5D Floor walkthrough](proofs/factory-walkthrough.gif)
+
+*HD video (H.264 MP4, 688 KB — ready for websites / `<video>` / social): [`proofs/factory-walkthrough.mp4`](proofs/factory-walkthrough.mp4)*
+
+---
+
+## Visual Proof — App Screenshots
 
 | Current Conditions | Local Forecast Teleprompter |
 | --- | --- |
@@ -38,29 +54,50 @@ In Agent Workbench → **Launch** (or **Settings → Model library**):
 1. Clone this repository and open it via the project folder switcher in Agent Workbench's header.
 2. Open **Project setup → MCP tools** (or **Settings → Plugins**):
    - Enable the built-in **`workbench-browser`** native CDP plugin for fast headless Chromium DOM snapshots (`snapshot_dom`, ~22.9 ms) and visual screenshot proof.
-   - Optionally configure an IMAP mailbox account (`Settings → Plugins → IMAP`) if you want live incoming emails to fire `trigger.mail` automatically.
 
-### Step 3 — Open Factory & Inspect the Pipeline
+### Step 3 — Attach Gmail (App Password) to Test Live Incoming-Mail Triggers
 
-Open **Factory** from the left sidebar. Agent Workbench automatically discovers `.agent-workbench/factories/mail-feature-loop.json` in this repository.
+You can connect your own Gmail inbox in ~60 seconds to test the mail-triggered Software Factory live without exposing your password in any file (Agent Workbench stores the App Password strictly in your OS credential vault):
+
+1. **Create a Google App Password**:
+   - Ensure 2-Step Verification is enabled on your Google account, then open **Google Account → Security → App passwords** and generate a 16-character App Password labeled `Agent Workbench`.
+2. **Add the IMAP account in Agent Workbench**:
+   - Open **Settings → Plugins → Email (IMAP)** and click **Add account**.
+   - Fill in:
+     - **Label**: `gmail`
+     - **Host**: `imap.gmail.com`
+     - **Port**: `993`
+     - **Username**: your Gmail address
+     - **Folder**: `INBOX`
+     - **Password**: paste your 16-character Google App Password (saved in Windows Credential Manager / macOS Keychain / Secret Service — never written to JSON)
+   - Click **Test** to confirm read-only IMAP TLS sign-in succeeds.
+3. **Wire it to the `Incoming mail` trigger node**:
+   - Open **Factory → Canvas editor**, click the **`Incoming mail`** node (`n1`), and in the right-hand inspector set:
+     - **Mail account**: select your saved `gmail` account
+     - **Mail folder**: `INBOX`
+     - **Check every (seconds)**: `60` (for snappy live testing)
+     - **Only these senders**: optionally add your own email address so only your test emails trigger runs
+     - **Subject contains**: `WeatherStar` (or any keyword you want)
+     - **Mark as read**: keep `Off` (read-only `BODY.PEEK[]` leaves your inbox untouched)
+   - Click the canvas background, turn on **Enabled for automatic watcher**, and click **Save**.
+4. **Start the Watcher & Send a Live Test Email**:
+   - Click **Start** on **Watcher** in the top-right bar of **Factory**. (On first poll, Workbench bookmarks your current `UIDNEXT` so existing emails in your inbox are never reprocessed.)
+   - Send yourself an email with subject **`WeatherStar: add a 'c' shortcut to toggle Celsius/Fahrenheit`** and a 2-sentence description in the body.
+   - Switch to the **2.5D Floor** tab and watch your local Qwen 3.8 crew quarantine the email, write the patch in an isolated git worktree, run `node --check`, pass the security gate, and pause at **Human approval** with the SHA-256-bound diff!
+
+### Step 4 — Inspect the Pipeline & 2.5D Factory Floor
 
 | Factories Overview | Setup Wizard (15 Built-in Templates) |
 | --- | --- |
 | ![Factories tab showing Mail-to-Feature Software Factory](proofs/06-factory-overview.png) | ![Factory setup wizard with 15 built-in templates](proofs/09-factory-setup-wizard.png) |
 
-To create your own pipeline from scratch, click **Setup wizard** to pick from 15 built-in templates (including mail triage, Slack triage, bug-to-repro, security sweep, and commit review), or click **Edit** on `Mail-to-Feature Software Factory` to open the full-width **Canvas editor**:
-
 ![Full-width Factory Canvas Editor with 8-node pipeline](proofs/07-factory-canvas-editor.png)
-
-### Step 4 — Watch the Crew in the 2.5D Factory Floor
-
-Click the **2.5D Floor** tab (or **2.5D Floor** on any factory card) to watch your local agent crew move tasks across the isometric conveyor line in real time — or click **Demo patrol / Replay run** to preview the entire 8-station flow immediately:
 
 ![Animated 2.5D Factory Floor watcher with conveyor belts, custom stations, and worker bots](proofs/08-factory-25d-floor.png)
 
-Each station on the 2.5D Floor maps 1-to-1 to a node in `.agent-workbench/factories/mail-feature-loop.json`:
+Each station on the **2.5D Floor** maps 1-to-1 to a node in `.agent-workbench/factories/mail-feature-loop.json`:
 
-1. **`trigger.mail` (Incoming mail)** — receives a feature request email asking for an `'r'` / `'R'` keyboard shortcut to jump directly to the Regional Radar slide (ignored while typing in an `<input>` or `<textarea>`).
+1. **`trigger.mail` (Incoming mail)** — polls your IMAP mailbox over TLS 993 for new messages matching `subject_contains`.
 2. **`quarantine` (Quarantine parser)** — isolates untrusted mail text and extracts strict structured JSON (`{title, goal, files, acceptance}`) on the local model (**1.41 s** at **130.5 tok/s**).
 3. **`agent` (Qwen3.8 implementer)** — writes the minimal patch in an isolated git worktree using `omp` (**1.33 s** at **171.2 tok/s**).
 4. **`command` (JS syntax check)** — runs `node --check js/app.js` to validate syntax.
@@ -69,11 +106,7 @@ Each station on the 2.5D Floor maps 1-to-1 to a node in `.agent-workbench/factor
 7. **`apply` (Apply to repo)** — applies the approved diff cleanly.
 8. **`output.note` (Write factory report)** — writes `.agent-workbench/factory-reports/mail-feature-loop-proof.md`.
 
-### Step 5 — Run & Verify
-
-- Click **Run** on `Mail-to-Feature Software Factory` (or switch on **Watcher** in the top bar for automatic trigger polling).
-- Approve the SHA-256-bound diff in **Live runs** (or via the **Review & approve** prompt in the 2.5D Floor crew panel).
-- Inspect the machine-readable proof trace from our live Qwen 3.8 + LoRA run in [`proofs/factory-run-proof.json`](proofs/factory-run-proof.json).
+Full machine-readable run trace from our live Qwen 3.8 + LoRA run: [`proofs/factory-run-proof.json`](proofs/factory-run-proof.json).
 
 ---
 
@@ -107,15 +140,11 @@ js/app.js                               # Auto-rotating slide state machine, clo
   factory-security.md                   # Untrusted-input quarantine & approval gate policy
   factory-reports/mail-feature-loop-proof.md
 proofs/
-  01-current-conditions.png             # Live WeatherStar 4000 browser captures via workbench-browser MCP
-  02-forecast-slide.png
-  03-outlook-5day.png
-  04-settings-drawer.png
-  05-after-factory-r-shortcut.png
-  06-factory-overview.png               # Agent Workbench Factory desktop screenshots
-  07-factory-canvas-editor.png
-  08-factory-25d-floor.png
-  09-factory-setup-wizard.png
+  weatherstar-demo.gif                  # Animated WeatherStar 4000 CRT showcase (GitHub README inline)
+  weatherstar-demo.mp4                  # H.264 MP4 WeatherStar 4000 showcase (websites / social)
+  factory-walkthrough.gif               # Animated Factory Canvas + 2.5D Floor walkthrough (GitHub README inline)
+  factory-walkthrough.mp4               # H.264 MP4 Factory walkthrough (websites / social)
+  01-current-conditions.png ... 09-factory-setup-wizard.png
   factory-run-proof.json                # Full structured event & SHA-bound approval trace of the factory run
 ```
 
